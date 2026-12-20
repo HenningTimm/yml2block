@@ -60,22 +60,62 @@ def fix_required_keys_present(missing_keys, list_item, tsv_keyword):
     return f"Missing keys '{missing_keys}' for '{name}' in block '{tsv_keyword}'."
 
 
+BLOCK_HEADERS = ("#metadataBlock", "#datasetField", "#controlledVocabulary")
+
+
+def _section_headers(full_file):
+    """Return (line number, header) for every line starting with '#'."""
+    lines = full_file.splitlines() if isinstance(full_file, str) else full_file
+    return [
+        (line_no, line.split("\t", 1)[0].strip())
+        for line_no, line in enumerate(lines, 1)
+        if line.startswith("#")
+    ]
+
+
 def fix_identify_breaking_points(full_file, break_points):
     """Suggest fixes for too little or too many detected blocks."""
+    headers = _section_headers(full_file)
+    found = ", ".join(f"'{name}' (line {line_no})" for line_no, name in headers)
     match len(break_points):
         case 0:
-            # No line starts with #
-            # are you passing the right file?
-            ...
+            return (
+                "No line starts with '#', so no blocks were found. A metadata block "
+                "TSV has sections that start with '#metadataBlock' and "
+                "'#datasetField', optionally followed by '#controlledVocabulary'. "
+                "Is this the right file?"
+            )
         case 1:
-            # Only one line starts with #
-            # At least two blocks are required for a reasonable metadata schema
-            ...
+            present = {name for _, name in headers}
+            missing = [h for h in BLOCK_HEADERS[:2] if h not in present]
+            return (
+                f"Only one block header found: {found}. At least '#metadataBlock' "
+                "and '#datasetField' are required; missing: "
+                + ", ".join(f"'{h}'" for h in missing)
+                + "."
+            )
         case 2 | 3:
-            # This case should never be reached, those files are fine
-            # Raise an exception if I get here in error handling
-            ...
+            raise ValueError(
+                f"{len(break_points)} blocks can be split and need no suggestion."
+            )
         case _:
-            # More than the required number of blocks is present.
-            # Identify what is going on.
-            ...
+            message = [f"Found {len(headers)} block headers, expected 2 or 3: {found}."]
+            for name in BLOCK_HEADERS:
+                lines = [line_no for line_no, n in headers if n == name]
+                if len(lines) > 1:
+                    message.append(
+                        f"'{name}' appears {len(lines)} times (lines "
+                        + ", ".join(map(str, lines))
+                        + "); each block header may only appear once."
+                    )
+            unknown = [
+                (line_no, name)
+                for line_no, name in headers
+                if name not in BLOCK_HEADERS
+            ]
+            for line_no, name in unknown:
+                message.append(
+                    f"Line {line_no} starts with '#' but '{name}' is not a block "
+                    "header. Remove the '#' or move the text out of the first column."
+                )
+            return " ".join(message)

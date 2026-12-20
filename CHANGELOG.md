@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- When a TSV file cannot be split into blocks, the warning now lists the block headers it
+  found with their line numbers and says what is wrong: no headers, a missing
+  `#datasetField`, a header that appears more than once, or a line starting with `#` that
+  is not a block header. cf. https://github.com/HenningTimm/yml2block/issues/35
+
 ## Version 0.9.0 (2026-07-03)
 
 - Fixed a bug where empty string values, e.g. for the watermark, were not processed correctly
