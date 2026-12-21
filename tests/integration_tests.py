@@ -269,3 +269,33 @@ def test_convert_aligns_rows_to_header_order(tmp_path):
     assert expected_width > 0
     for line in lines:
         assert len(line.split("\t")) == expected_width
+
+
+def test_display_order_checked():
+    """displayOrder must be a non-negative integer (b004) and unique (b005)."""
+    runner = CliRunner()
+    result = runner.invoke(
+        yml2block.__main__.main,
+        ["check", "tests/invalid/display_order_not_integer.yml"],
+    )
+    assert result.exit_code == 1, result.output
+    assert "display_order_integer" in result.output
+
+    result = runner.invoke(
+        yml2block.__main__.main,
+        ["check", "--warn-ec", "2", "tests/invalid/duplicate_display_order.yml"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "displayOrder 1 occurs 2 times" in result.output
+
+    # Vocabulary values are ordered per DatasetField, so 0 may repeat across fields.
+    result = runner.invoke(
+        yml2block.__main__.main,
+        [
+            "check",
+            "--warn-ec",
+            "2",
+            "tests/valid/display_order_per_vocabulary_field.yml",
+        ],
+    )
+    assert result.exit_code == 0, result.output

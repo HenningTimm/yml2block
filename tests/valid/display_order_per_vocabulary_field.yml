@@ -1,0 +1,49 @@
+---
+metadataBlock:
+  - name: ValidExample
+    dataverseAlias:
+    displayName: Valid
+datasetField:
+  - name: Description
+    title: Description
+    description: This field describes.
+    watermark:
+    fieldType: textbox
+    displayOrder: 0
+    displayFormat:
+    advancedSearchField: true
+    allowControlledVocabulary: false
+    allowmultiples: false
+    facetable: false
+    displayoncreate: true
+    required: true
+    parent:
+    metadatablock_id: ValidExample
+  - name: Answer
+    title: Answer
+    description:
+    watermark:
+    fieldType: text
+    displayOrder: 1
+    displayFormat:
+    advancedSearchField: true
+    allowControlledVocabulary: true
+    allowmultiples: true
+    facetable: true
+    displayoncreate: true
+    required: true
+    parent:
+    metadatablock_id: ValidExample
+controlledVocabulary:
+  - DatasetField: Answer
+    Value: "Yes"
+    identifier: answer_positive
+    displayOrder: 0
+  - DatasetField: Answer
+    Value: "No"
+    identifier: answer_negative
+    displayOrder: 1
+  - DatasetField: Other
+    Value: "Maybe"
+    identifier: other_unclear
+    displayOrder: 0

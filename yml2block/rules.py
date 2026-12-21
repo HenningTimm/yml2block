@@ -249,6 +249,84 @@ def unique_titles(yaml_chunk, tsv_keyword, level=Level.ERROR):
     return errors
 
 
+def _display_order(item):
+    """Return the item's displayOrder as an int, None if it is empty, or False if invalid."""
+    node = item.get("displayOrder") if hasattr(item, "get") else None
+    value = node.value if node is not None else None
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return value if value >= 0 else False
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return False
+
+
+def display_order_integer(yaml_chunk, tsv_keyword, level=Level.ERROR):
+    """Make sure each displayOrder is empty or a non-negative integer.
+
+    block content level lint
+    """
+    if tsv_keyword not in ["datasetField", "controlledVocabulary"]:
+        return []
+    errors = []
+    for item in yaml_chunk:
+        if _display_order(item) is False:
+            errors.append(
+                LintViolation(
+                    level,
+                    "display_order_integer",
+                    f"displayOrder '{item['displayOrder'].value}' in block "
+                    f"'{tsv_keyword}' is not a non-negative integer.",
+                    line=item["displayOrder"].line,
+                    column=item["displayOrder"].column,
+                )
+            )
+    return errors
+
+
+def unique_display_order(yaml_chunk, tsv_keyword, level=Level.WARNING):
+    """Make sure no two entries share a displayOrder.
+
+    Fields are ordered across the whole datasetField block, controlled
+    vocabulary values per DatasetField. Values do not have to start at 0 or 1
+    or be contiguous.
+
+    block content level lint
+    """
+    if tsv_keyword not in ["datasetField", "controlledVocabulary"]:
+        return []
+    occurrences = defaultdict(list)
+    for item in yaml_chunk:
+        order = _display_order(item)
+        if order is None or order is False:
+            continue
+        if tsv_keyword == "controlledVocabulary":
+            field = (
+                item["DatasetField"].value if "DatasetField" in item.keys() else None
+            )
+            occurrences[(field, order)].append(item)
+        else:
+            occurrences[(None, order)].append(item)
+
+    errors = []
+    for (field, order), items in occurrences.items():
+        if len(items) > 1:
+            occs = ", ".join(f"line {i.line}" for i in items)
+            scope = f" for DatasetField '{field}'" if field is not None else ""
+            errors.append(
+                LintViolation(
+                    level,
+                    "unique_display_order",
+                    f"displayOrder {order} occurs {len(items)} times in block "
+                    f"'{tsv_keyword}'{scope}: {occs}. Display orders should be unique.",
+                )
+            )
+    return errors
+
+
 def block_is_list(yaml_chunk, level=Level.ERROR):
     """Make sure that the yaml chunk is a list.
 
@@ -532,6 +610,10 @@ LINT_NAMES = {
     "b002": block_is_list,
     "unique_titles": unique_titles,
     "b003": unique_titles,
+    "display_order_integer": display_order_integer,
+    "b004": display_order_integer,
+    "unique_display_order": unique_display_order,
+    "b005": unique_display_order,
     "keywords_valid": keywords_valid,
     "k001": keywords_valid,
     "keywords_unique": keywords_unique,
