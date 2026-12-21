@@ -112,13 +112,13 @@ def test_trailing_whitespace_detected():
     runner = CliRunner()
     result = runner.invoke(
         yml2block.__main__.main,
-        ["check", "--warn-ec 2", "tests/invalid/whitespace_in_key.yml"],
+        ["check", "--warn-ec", "2", "tests/invalid/whitespace_in_key.yml"],
     )
     assert result.exit_code == 2, result.output
 
     result = runner.invoke(
         yml2block.__main__.main,
-        ["check", "--warn-ec 2", "tests/invalid/whitespace_in_key.tsv"],
+        ["check", "--warn-ec", "2", "tests/invalid/whitespace_in_key.tsv"],
     )
     assert result.exit_code == 2, result.output
 
@@ -148,13 +148,13 @@ def test_nested_compound_metadata():
 
     result = runner.invoke(
         yml2block.__main__.main,
-        ["check", "--warn-ec 2", "tests/valid/nested_compound_metadata.yml"],
+        ["check", "--warn-ec", "2", "tests/valid/nested_compound_metadata.yml"],
     )
     assert result.exit_code == 2, result.output
 
     result = runner.invoke(
         yml2block.__main__.main,
-        ["check", "--warn-ec 2", "tests/valid/nested_compound_metadata.tsv"],
+        ["check", "--warn-ec", "2", "tests/valid/nested_compound_metadata.tsv"],
     )
     assert result.exit_code == 2, result.output
 
@@ -203,7 +203,7 @@ def test_error_flag():
     runner = CliRunner()
     result = runner.invoke(
         yml2block.__main__.main,
-        ["check", "--warn-ec 2", "tests/invalid/whitespace_in_key.yml"],
+        ["check", "--warn-ec", "2", "tests/invalid/whitespace_in_key.yml"],
     )
     assert result.exit_code == 2, result.output
 
