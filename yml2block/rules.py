@@ -457,6 +457,23 @@ def no_trailing_spaces(list_item, tsv_keyword, level=Level.WARNING):
     return violations
 
 
+def _flag(node, expected):
+    """True if a boolean field holds `expected`, whether read from YAML (True/False)
+    or from TSV, where the values are the strings "TRUE" and "FALSE"."""
+    value = node.value
+    if isinstance(value, str):
+        return value.strip().upper() == ("TRUE" if expected else "FALSE")
+    return value is expected
+
+
+def _has_parent(list_item):
+    """True if the entry names a parent. An empty TSV cell reads as ''."""
+    if "parent" not in list_item.keys():
+        return False
+    value = list_item["parent"].value
+    return value is not None and str(value).strip() != ""
+
+
 def nested_compound_metadata(list_item, tsv_keyword, level=Level.WARNING):
     """Screen for nested compound metadata (entries that are children, but allow multiple values).
 
@@ -472,10 +489,9 @@ def nested_compound_metadata(list_item, tsv_keyword, level=Level.WARNING):
         return []
 
     if (
-        "parent" in list_item.keys()
-        and list_item["parent"].value is not None
-        and list_item["allowmultiples"].value is True
-        and list_item["allowControlledVocabulary"].value is False
+        _has_parent(list_item)
+        and _flag(list_item["allowmultiples"], True)
+        and _flag(list_item["allowControlledVocabulary"], False)
     ):
         violations.append(
             LintViolation(
@@ -507,10 +523,9 @@ def nested_compound_metadata_controlled_vocab(
         return []
 
     if (
-        "parent" in list_item.keys()
-        and list_item["parent"].value is not None
-        and list_item["allowmultiples"].value is True
-        and list_item["allowControlledVocabulary"].value is True
+        _has_parent(list_item)
+        and _flag(list_item["allowmultiples"], True)
+        and _flag(list_item["allowControlledVocabulary"], True)
     ):
         violations.append(
             LintViolation(
