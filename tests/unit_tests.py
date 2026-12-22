@@ -1,6 +1,9 @@
+import pytest
+
 from yml2block.__main__ import guess_input_type
 from yml2block.rules import Level
 from yml2block.tsv_input import _identify_break_points
+from yml2block.suggestions import fix_identify_breaking_points
 
 
 def test_input_guessing_valid_tsv():
@@ -185,3 +188,32 @@ def test_breakpoint_identification():
         for vio, exp_vio in zip(violations, test_case["expected_violations"]):
             assert vio.level == exp_vio["level"]
             assert vio.rule == exp_vio["rule"]
+
+
+def test_breakpoint_suggestions():
+    """The warning says which block headers were found and what is wrong."""
+    with open("tests/snippets/one_item_snippet.tsv", "r") as case_file:
+        _, violations = _identify_break_points(case_file.readlines())
+    assert "'#metadataBlock' (line 1)" in violations[0].message
+    assert "missing: '#datasetField'" in violations[0].message
+
+    with open("tests/snippets/four_item_snippet.tsv", "r") as case_file:
+        _, violations = _identify_break_points(case_file.readlines())
+    assert (
+        "'#controlledVocabulary' appears 2 times (lines 3, 4)" in violations[0].message
+    )
+
+    no_headers = ["name\ttitle\n", "\tfoo\tFoo\n"]
+    assert "No line starts with '#'" in fix_identify_breaking_points(no_headers, [])
+
+    commented = [
+        "#metadataBlock\n",
+        "#datasetField\n",
+        "# note\n",
+        "#controlledVocabulary\n",
+    ]
+    message = fix_identify_breaking_points(commented, [0, 1, 2, 3])
+    assert "Line 3 starts with '#' but '# note' is not a block header" in message
+
+    with pytest.raises(ValueError):
+        fix_identify_breaking_points(["#metadataBlock\n", "#datasetField\n"], [0, 1])
