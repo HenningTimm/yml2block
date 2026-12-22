@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added lints for `displayOrder`: `display_order_integer` (b004, ERROR) reports values that
+  are not non-negative integers, `unique_display_order` (b005, WARNING) reports values used
+  twice in the DatasetField block or for the same DatasetField in ControlledVocabulary.
+  cf. https://github.com/HenningTimm/yml2block/issues/27
+
 ## Version 0.9.0 (2026-07-03)
 
 - Fixed a bug where empty string values, e.g. for the watermark, were not processed correctly
