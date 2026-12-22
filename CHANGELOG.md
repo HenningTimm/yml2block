@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Fixed the nested compound metadata lints (e005, e006) never firing for TSV input: TSV
+  files store `TRUE`/`FALSE` as text and empty parents as empty strings.
+- Fixed integration tests that passed `--warn-ec 2` as one argument, so click rejected the
+  option and the expected exit code 2 came from the usage error, not from a lint. This hid
+  that the nested compound TSV fixtures were swapped and had a ` fieldType` header typo.
+
 ## Version 0.9.0 (2026-07-03)
 
 - Fixed a bug where empty string values, e.g. for the watermark, were not processed correctly
