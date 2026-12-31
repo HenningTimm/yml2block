@@ -1,5 +1,6 @@
 import yml2block
 from click.testing import CliRunner
+from ruamel.yaml import YAML
 
 
 def test_basic_execution_works():
@@ -24,11 +25,11 @@ def test_minimal_valid_example_check():
     assert result.exit_code == 0, result
 
 
-def test_minimal_valid_example_convert():
-    """This test ensures that a valid file is translated without throwing an error."""
+def test_minimal_valid_example_convert(tmp_path):
+    """Round-trip YAML through the reference TSV, then back to TSV."""
     runner = CliRunner()
     path_expected = "tests/valid/minimal_working_example_expected.tsv"
-    path_output = "/tmp/y2b_mwe.tsv"
+    path_output = str(tmp_path / "block.tsv")
     result = runner.invoke(
         yml2block.__main__.main,
         ["convert", "tests/valid/minimal_working_example.yml", "-o", path_output],
@@ -42,6 +43,69 @@ def test_minimal_valid_example_convert():
         assert converted_tsv == expected_tsv
         assert len(converted_tsv) > 0
         assert len(expected_tsv) > 0
+
+    result = runner.invoke(yml2block.__main__.main, ["convert", path_output])
+    assert result.exit_code == 0, result.output
+    restored = tmp_path / "block.yml"
+    yaml = YAML(typ="safe")
+    with open("tests/valid/minimal_working_example.yml") as original:
+        assert yaml.load(restored) == yaml.load(original)
+
+    second = tmp_path / "second.tsv"
+    result = runner.invoke(
+        yml2block.__main__.main, ["convert", str(restored), "-o", str(second)]
+    )
+    assert result.exit_code == 0, result.output
+    assert second.read_text() == expected_tsv
+
+
+def test_convert_invalid_tsv_does_not_write_yaml(tmp_path):
+    output = tmp_path / "out.yml"
+    result = CliRunner().invoke(
+        yml2block.__main__.main,
+        ["convert", "tests/invalid/duplicate_datasetfield_name.tsv", "-o", str(output)],
+    )
+    assert result.exit_code == 1
+    assert not output.exists()
+
+
+def test_convert_unstructured_tsv_reports_validation_error(tmp_path):
+    source = tmp_path / "invalid.tsv"
+    source.write_text("no block headers\n", encoding="utf-8")
+    result = CliRunner().invoke(yml2block.__main__.main, ["convert", str(source)])
+    assert result.exit_code == 1
+    assert "No output file was written." in result.output
+    assert not source.with_suffix(".yml").exists()
+
+
+def test_tsv_conversion_preserves_text_and_existing_files(tmp_path):
+    runner = CliRunner()
+    source = tmp_path / "block.tsv"
+    with open("tests/valid/minimal_working_example_expected.tsv") as example:
+        text = (
+            example.read()
+            .replace("answer_positive", "001")
+            .replace("Yes\tYes", "Yes\t是")
+        )
+    source.write_text(text, encoding="utf-8")
+    sibling = tmp_path / "block.yml"
+    sibling.write_text("existing", encoding="utf-8")
+    for extra in ([], ["-o", str(source)]):
+        result = runner.invoke(
+            yml2block.__main__.main, ["convert", str(source), *extra]
+        )
+        assert result.exit_code == 1
+        assert sibling.read_text() == "existing"
+        assert source.read_text(encoding="utf-8") == text
+
+    output = tmp_path / "other.yml"
+    result = runner.invoke(
+        yml2block.__main__.main, ["convert", str(source), "-o", str(output)]
+    )
+    assert result.exit_code == 0, result.output
+    choice = YAML(typ="safe").load(output)["controlledVocabulary"][0]
+    assert choice["identifier"] == "001"
+    assert choice["Value"] == "是"
 
 
 def test_duplicate_names_detected():
@@ -214,11 +278,11 @@ def test_error_flag():
     assert result.exit_code == 1, result.output
 
 
-def test_convert_preserves_explicit_empty_string_fields():
+def test_convert_preserves_explicit_empty_string_fields(tmp_path):
     """Ensure quoted empty strings do not shift TSV columns during conversion."""
     runner = CliRunner()
     input_file = "tests/valid/explicit_empty_string_watermark.yml"
-    output_file = "/tmp/y2b_explicit_empty_string_watermark.tsv"
+    output_file = str(tmp_path / "watermark.tsv")
     result = runner.invoke(
         yml2block.__main__.main,
         ["convert", input_file, "-o", output_file],
@@ -240,6 +304,16 @@ def test_convert_preserves_explicit_empty_string_fields():
     assert row[header.index("watermark")] == ""
     assert row[header.index("fieldType")] == "text"
     assert row[header.index("displayOrder")] == "1"
+
+    restored = tmp_path / "restored.yaml"
+    result = runner.invoke(
+        yml2block.__main__.main, ["convert", output_file, "-o", str(restored)]
+    )
+    assert result.exit_code == 0, result.output
+    field = YAML(typ="safe").load(restored)["datasetField"][0]
+    assert field["watermark"] is None
+    assert field["displayOrder"] == 1
+    assert field["required"] is True
 
 
 def test_convert_aligns_rows_to_header_order(tmp_path):

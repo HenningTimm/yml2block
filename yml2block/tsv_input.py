@@ -9,6 +9,15 @@ import itertools
 from yml2block.rules import LintViolation, Level
 from yml2block.datatypes import MDBlockList, MDBlockDict, MDBlockNode
 
+BOOLEAN_FIELDS = {
+    "advancedSearchField",
+    "allowControlledVocabulary",
+    "allowmultiples",
+    "facetable",
+    "displayoncreate",
+    "required",
+}
+
 
 def _identify_break_points(full_file):
     """Identify where to split the metadata block into its three subsections"""
@@ -46,12 +55,13 @@ def read_tsv(tsv_path):
     violations = []
     data = MDBlockDict()
 
-    with open(tsv_path, "r") as raw_file:
+    with open(tsv_path, "r", encoding="utf-8-sig") as raw_file:
         full_file = raw_file.readlines()
 
     # Split metadata schema into blocks
     split_blocks, break_point_violations = _identify_break_points(full_file)
-    violations.extend(break_point_violations)
+    if break_point_violations:
+        return data, break_point_violations
 
     def _parse(block):
         """Parse a CSV block into a dictionary."""
@@ -104,7 +114,14 @@ def read_tsv(tsv_path):
                 # Dataverse TSV files
                 continue
             else:
-                # Copy all other entries into a new data structure for this row
+                # Only restore typed fields. A numeric identifier must remain text.
+                if value == "":
+                    value = None
+                elif key in BOOLEAN_FIELDS and value in ("TRUE", "FALSE"):
+                    value = value == "TRUE"
+                elif key == "displayOrder" and value and value.isdecimal():
+                    if str(int(value)) == value:
+                        value = int(value)
                 row_as_dict[key] = MDBlockNode(value, line=offset_line_no, column=key)
 
         # Initialize the entry for this toplevel keyword with an empty list

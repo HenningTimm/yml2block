@@ -74,7 +74,7 @@ class ViolationsByFile:
             raise
 
     def safe_conversion_possible(self, file_path, strict=False):
-        """Check if the file can be safely converted to tsv."""
+        """Check if the file can be safely converted."""
 
         max_severity = self.max_severity(file_path)
 
@@ -145,12 +145,10 @@ def return_violations(lint_violations, warn_ec, verbose):
                 print(f"All checks passed for {file_path}! 🎉")
 
         if max_severity == Level.ERROR:
-            print("Errors detected. File(s) cannot safely be converted to TSV.")
+            print("Errors detected. File(s) cannot safely be converted.")
             sys.exit(1)
         elif max_severity == Level.WARNING:
-            print(
-                "Warnings detected. File(s) can probably not be safely converted to TSV."
-            )
+            print("Warnings detected. File(s) can probably not be safely converted.")
             sys.exit(warn_ec)
         elif max_severity == Level.NONE:
             print("\nAll Checks passed! 🎉 Safe conversion is possible.\n\n")
@@ -245,22 +243,14 @@ def check(file_paths, error, warn, skip, warn_ec, verbose):
     "--outfile", "-o", nargs=1, help="Path to where the output file will be written."
 )
 def convert(file_path, error, warn, skip, warn_ec, strict, verbose, outfile):
-    """Convert a YML metadata block into a TSV metadata block.
+    """Convert Dataverse metadata blocks between YAML and TSV.
 
-    Reads in the provided Dataverse Metadata Block in YML format and converts it into
-    a Dataverse-compliant TSV metadata block.
-    For this, the input file is read and several QA checks and lints as defined in the
-    roles.py module are applied. If all lints pass, the output file is written
-    to the location specified via the out_path parameter. Per default, the .tsv file
-    is placed next to the .yml input file.
+    The input suffix determines the direction. By default the validated output
+    is written next to the input, with a .tsv or .yml suffix.
 
     To only run the checks as a standalone linter, please use the yml2block check
     subcommand instead.
     """
-    if outfile is None:
-        path, _ext = os.path.splitext(file_path)
-        outfile = f"{path}.tsv"
-
     # Return early with an error, if no files are found
     if not file_path:
         print("No file found at path. Nothing to convert.")
@@ -274,6 +264,16 @@ def convert(file_path, error, warn, skip, warn_ec, strict, verbose, outfile):
 
     input_type, file_ext_violations = guess_input_type(file_path)
     lint_violations.extend_for(file_path, file_ext_violations)
+
+    if outfile is None:
+        path, _ext = os.path.splitext(file_path)
+        outfile = path + (".tsv" if input_type == "yaml" else ".yml")
+        if input_type in ("tsv", "csv") and os.path.exists(outfile):
+            raise click.ClickException(
+                f"{outfile} already exists. Specify an output with -o."
+            )
+    if os.path.exists(outfile) and os.path.samefile(file_path, outfile):
+        raise click.ClickException("Input and output must be different files.")
 
     if input_type == "yaml":
         # This call invokes YAML validation internally
@@ -292,12 +292,13 @@ def convert(file_path, error, warn, skip, warn_ec, strict, verbose, outfile):
 
     lint_violations.extend_for(file_path, file_lint_violations)
 
-    if input_type == "yaml" and lint_violations.safe_conversion_possible(
-        file_path, strict
-    ):
-        output.write_metadata_block(data, outfile, longest_row, verbose)
+    if input_type and lint_violations.safe_conversion_possible(file_path, strict):
+        if input_type == "yaml":
+            output.write_metadata_block(data, outfile, longest_row, verbose)
+        else:
+            output.write_yaml(data, outfile, verbose)
     else:
-        print("Errors detected. No TSV file was written.")
+        print("No output file was written.")
 
     return_violations(lint_violations, warn_ec, verbose)
 
