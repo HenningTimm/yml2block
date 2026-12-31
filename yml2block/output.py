@@ -1,5 +1,22 @@
 import sys
 
+from ruamel.yaml import YAML
+
+
+def write_yaml(metadata, output_path, verbose):
+    """Write ordered metadata without the parser's source locations."""
+    if verbose:
+        print(f"Writing output file to: {output_path}")
+
+    blocks = {
+        name: [{key: entry.value for key, entry in row.items()} for row in rows]
+        for name, rows in metadata.items()
+    }
+    yaml = YAML()
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    with open(output_path, "w", encoding="utf-8") as out_file:
+        yaml.dump(blocks, out_file)
+
 
 def write_metadata_block(yml_metadata, output_path, longest_line, verbose):
     """Write a validated nested dictionary of yml_metadata into
@@ -8,7 +25,7 @@ def write_metadata_block(yml_metadata, output_path, longest_line, verbose):
     if verbose:
         print(f"Writing output file to: {output_path}")
 
-    with open(output_path, "w") as out_file:
+    with open(output_path, "w", encoding="utf-8") as out_file:
         for bn, content in yml_metadata.items():
             block_name = f"#{bn}"
             block_headers = []

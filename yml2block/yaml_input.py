@@ -45,7 +45,7 @@ def to_md_block_types(data, parent=None, parent_key=None):
 
 def read_yaml(file_path, lint_conf, verbose):
     """Read in a yaml file and convert it into a python dictionary structure."""
-    with open(file_path, "r") as yml_file:
+    with open(file_path, "r", encoding="utf-8") as yml_file:
         # Use the ruamel.yaml round trip parser to get line and column info.
         # This is still considered safe: https://stackoverflow.com/a/71299116
         yaml_parser = YAML(typ="rt")

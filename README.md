@@ -1,7 +1,6 @@
 # yml2block
 
-The yml2block script converts a YAML description of a Dataverse-compliant
-metadata schema into a Dataverse metadata block TSV file.
+The yml2block script converts Dataverse metadata blocks between YAML and TSV.
 Additionally, it can lint both YAML and TSV metadata block files for common errors.
 
 For a list of releases and a documentation of added features etc. please refer to the  [changelog](CHANGELOG.md).
@@ -82,20 +81,23 @@ Tests for yml2block are implemented using pytest and can be run as follows:
 
 ### Input
 
-The path to the input file containing the metadata schema in YAML format
-is given as the positional parameter.
+Both `check` and `convert` accept YAML and TSV files. To edit an existing
+Dataverse block as YAML and convert it back, run
 
-For linting using the `yml2block check` subcommand, both YAML and TSV files
-can be provided. For actually converting files using `yml2block convert`,
-only YAML files may be passed.
+```sh
+yml2block convert block.tsv -o editable.yml
+yml2block convert editable.yml -o updated.tsv
+```
 
 
 ### Output
 
 By default, the output will be written to the same path as the input file,
-replacing the `.yml`/ `.yaml` suffix with `.tsv`.
+replacing `.yml` or `.yaml` with `.tsv`, or `.tsv` with `.yml`. Use `-o`
+to choose a destination if the default YAML file already exists.
 
-You can explicitly specify an output file name using the `-o file/path.tsv` parameter.
+TSV has no way to distinguish a missing value from an empty string. Both
+become blank YAML values. Comments and YAML formatting cannot survive a TSV round trip.
 
 
 ## Employed Lints
